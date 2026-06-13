@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>4×4 Interval Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0A0A0F;
+    --surface: #14141C;
+    --surface-2: #1A1A24;
+    --border: #1E1E2A;
+    --text-primary: #F0F0F5;
+    --text-secondary: #8E8E9A;
+    --text-dim: #3A3A48;
+
+    --c-warmup:   #4FC3F7;
+    --c-interval: #FF3B30;
+    --c-recovery: #FF9500;
+    --c-cooldown: #4CAF50;
+    --c-idle:     #8E8E9A;
+
+    --stage-color: var(--c-idle);
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  /* Ambient glow behind the card — tinted by stage, pulses on work intervals */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 55% at 50% 38%,
+      color-mix(in srgb, var(--stage-color) 14%, transparent), transparent 72%);
+    pointer-events: none;
+    transition: background 0.6s ease;
+    z-index: 0;
+  }
+  body.pulsing::before { animation: pulse 2.2s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.55; }
+    50%      { opacity: 1; }
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(18px + var(--safe-top)) 24px calc(20px + var(--safe-bot));
+  }
+
+  /* ── Top bar ── */
+  .top-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .workout-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  .gear {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .gear:active { color: var(--text-primary); border-color: var(--stage-color); }
+  .gear svg { width: 18px; height: 18px; }
+
+  .progress-pips { display: flex; gap: 7px; }
+  .pip {
+    width: 26px; height: 4px; border-radius: 2px;
+    background: var(--text-dim);
+    transition: background .3s;
+  }
+  .pip.done   { background: var(--text-secondary); }
+  .pip.active { background: var(--stage-color); }
+
+  /* ── Center stage ── */
+  .stage {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .stage-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--stage-color);
+    transition: color .5s;
+  }
+  .stage-sub {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    min-height: 16px;
+  }
+  .clock {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: clamp(86px, 30vw, 168px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    margin: 6px 0;
+  }
+
+  /* Target strip */
+  .targets {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: 360px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+    opacity: 0.45;
+    transition: opacity .4s, border-color .4s;
+  }
+  .targets.live { opacity: 1; border-color: color-mix(in srgb, var(--stage-color) 40%, var(--border)); }
+  .target {
+    flex: 1;
+    padding: 11px 6px 12px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+  .target:last-child { border-right: none; }
+  .target .v {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .target .k {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-top: 3px;
+  }
+
+  /* ── Bottom controls ── */
+  .bottom { width: 100%; display: flex; flex-direction: column; gap: 16px; align-items: center; }
+  .totals {
+    display: flex; gap: 28px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; letter-spacing: 0.08em;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .totals b { color: var(--text-primary); font-weight: 700; }
+
+  .controls { display: flex; align-items: center; gap: 20px; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    transition: transform .1s, border-color .2s, background .2s;
+  }
+  .btn:active { transform: scale(0.93); }
+  .btn svg { width: 26px; height: 26px; }
+  .btn.secondary { width: 56px; height: 56px; color: var(--text-secondary); }
+  .btn.primary {
+    width: 84px; height: 84px;
+    background: var(--stage-color);
+    border-color: var(--stage-color);
+    color: #0A0A0F;
+    box-shadow: 0 0 36px color-mix(in srgb, var(--stage-color) 30%, transparent);
+    transition: background .5s, border-color .5s, box-shadow .5s, transform .1s;
+  }
+  .btn.primary svg { width: 34px; height: 34px; }
+
+  /* ── Settings sheet ── */
+  .sheet-scrim {
+    position: fixed; inset: 0; z-index: 10;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(3px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+  }
+  .sheet-scrim.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 11;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 22px calc(26px + var(--safe-bot));
+    transform: translateY(100%);
+    transition: transform .34s cubic-bezier(.32,.72,0,1);
+    max-height: 88vh; overflow-y: auto;
+  }
+  .sheet.open { transform: translateY(0); }
+  .grabber { width: 38px; height: 5px; border-radius: 3px; background: var(--text-dim); margin: 6px auto 14px; }
+  .sheet h2 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+  .sheet .hint { font-size: 12px; color: var(--text-dim); margin-bottom: 18px; line-height: 1.4; }
+
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 0; border-bottom: 1px solid var(--border);
+  }
+  .row .rlabel { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .row .rsub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; letter-spacing: .04em; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .step-btn {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text-primary); font-size: 20px; font-weight: 600;
+    display: grid; place-items: center; cursor: pointer;
+    transition: transform .1s, border-color .2s;
+  }
+  .step-btn:active { transform: scale(0.9); border-color: var(--stage-color); }
+  .step-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700; font-size: 17px; color: var(--text-primary);
+    min-width: 58px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .section-cap {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--c-interval); margin: 22px 0 2px;
+  }
+  .section-cap.t { color: var(--text-secondary); }
+  .done-btn {
+    width: 100%; margin-top: 24px; padding: 16px;
+    border-radius: 14px; border: none; cursor: pointer;
+    background: var(--text-primary); color: var(--bg);
+    font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600;
+    transition: transform .1s;
+  }
+  .done-btn:active { transform: scale(0.98); }
+  .reset-defaults {
+    width: 100%; margin-top: 10px; padding: 13px;
+    border-radius: 14px; cursor: pointer;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-secondary); font-size: 13px; font-weight: 500;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body.pulsing::before { animation: none; }
+    * { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-bar">
+      <div class="workout-title">4×4 Interval</div>
+      <div class="gear" id="gearBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </div>
+    </div>
+
+    <div class="progress-pips" id="pips"></div>
+
+    <div class="stage">
+      <div class="stage-label" id="stageLabel">Ready</div>
+      <div class="stage-sub" id="stageSub">Tap start to begin</div>
+      <div class="clock" id="clock">00:00</div>
+      <div class="targets" id="targets">
+        <div class="target"><div class="v" id="tHr">155–163</div><div class="k">HR bpm</div></div>
+        <div class="target"><div class="v" id="tW">228</div><div class="k">Watts</div></div>
+        <div class="target"><div class="v" id="tC">85</div><div class="k">RPM</div></div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="totals">
+        <span>ELAPSED <b id="elapsed">00:00</b></span>
+        <span>LEFT <b id="remain">00:00</b></span>
+      </div>
+      <div class="controls">
+        <button class="btn secondary" id="resetBtn" aria-label="Reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button class="btn primary" id="playBtn" aria-label="Start">
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="btn secondary" id="skipBtn" aria-label="Skip stage">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l9-7zM17 5h2v14h-2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="sheet-scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="grabber"></div>
+    <h2>Workout Settings</h2>
+    <div class="hint">Tune the protocol. Targets seed to a 172 bpm max — Zone 5 lands at 155–163.</div>
+
+    <div class="section-cap t">Structure</div>
+    <div class="row">
+      <div><div class="rlabel">Intervals</div><div class="rsub">number of work blocks</div></div>
+      <div class="stepper"><div class="step-btn" data-k="intervals" data-d="-1">−</div><div class="step-val" id="v-intervals">4</div><div class="step-btn" data-k="intervals" data-d="1">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">Warm-up</div><div class="rsub">minutes</div></div>
+      <div class="stepper"><div class="step-btn" data-k="warmup" data-d="-1">−</div><div class="step-val" id="v-warmup">10:00</div><div class="step-btn" data-k="warmup" data-d="1">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">Cool-down</div><div class="rsub">minutes</div></div>
+      <div class="stepper"><div class="step-btn" data-k="cooldown" data-d="-1">−</div><div class="step-val" id="v-cooldown">5:00</div><div class="step-btn" data-k="cooldown" data-d="1">+</div></div>
+    </div>
+
+    <div class="section-cap">Work / Recovery</div>
+    <div class="row">
+      <div><div class="rlabel">Work block</div><div class="rsub">minutes : seconds</div></div>
+      <div class="stepper"><div class="step-btn" data-k="work" data-d="-15">−</div><div class="step-val" id="v-work">4:00</div><div class="step-btn" data-k="work" data-d="15">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">Recovery</div><div class="rsub">between blocks</div></div>
+      <div class="stepper"><div class="step-btn" data-k="recovery" data-d="-15">−</div><div class="step-val" id="v-recovery">3:00</div><div class="step-btn" data-k="recovery" data-d="15">+</div></div>
+    </div>
+
+    <div class="section-cap t">Targets (display only)</div>
+    <div class="row">
+      <div><div class="rlabel">HR low</div><div class="rsub">Zone 5 floor, bpm</div></div>
+      <div class="stepper"><div class="step-btn" data-k="hrLow" data-d="-1">−</div><div class="step-val" id="v-hrLow">155</div><div class="step-btn" data-k="hrLow" data-d="1">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">HR high</div><div class="rsub">Zone 5 ceiling, bpm</div></div>
+      <div class="stepper"><div class="step-btn" data-k="hrHigh" data-d="-1">−</div><div class="step-val" id="v-hrHigh">163</div><div class="step-btn" data-k="hrHigh" data-d="1">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">Power</div><div class="rsub">target watts</div></div>
+      <div class="stepper"><div class="step-btn" data-k="watts" data-d="-5">−</div><div class="step-val" id="v-watts">228</div><div class="step-btn" data-k="watts" data-d="5">+</div></div>
+    </div>
+    <div class="row">
+      <div><div class="rlabel">Cadence</div><div class="rsub">target rpm</div></div>
+      <div class="stepper"><div class="step-btn" data-k="cadence" data-d="-1">−</div><div class="step-val" id="v-cadence">85</div><div class="step-btn" data-k="cadence" data-d="1">+</div></div>
+    </div>
+
+    <button class="done-btn" id="doneBtn">Done</button>
+    <button class="reset-defaults" id="resetDefaults">Reset to defaults</button>
+  </div>
+
+<script>
+(function () {
+  const DEFAULTS = {
+    intervals: 4,
+    warmup: 600,    // sec
+    cooldown: 300,
+    work: 240,
+    recovery: 180,
+    hrLow: 155, hrHigh: 163, watts: 228, cadence: 85
+  };
+
+  const BOUNDS = {
+    intervals: [1, 10], warmup: [0, 1800], cooldown: [0, 1800],
+    work: [30, 600], recovery: [0, 600],
+    hrLow: [80, 210], hrHigh: [90, 220], watts: [50, 600], cadence: [40, 130]
+  };
+
+  // ── settings load/save (graceful: localStorage on a real device, in-memory in preview) ──
+  let S = Object.assign({}, DEFAULTS);
+  try {
+    const saved = localStorage.getItem('fourbyfour');
+    if (saved) S = Object.assign({}, DEFAULTS, JSON.parse(saved));
+  } catch (e) {}
+  function persist() { try { localStorage.setItem('fourbyfour', JSON.stringify(S)); } catch (e) {} }
+
+  const STAGE = {
+    warmup:   { label: 'Warm-up',  color: 'var(--c-warmup)',   pulse: false },
+    interval: { label: 'Push',     color: 'var(--c-interval)', pulse: true  },
+    recovery: { label: 'Recover',  color: 'var(--c-recovery)', pulse: false },
+    cooldown: { label: 'Cool-down',color: 'var(--c-cooldown)', pulse: false }
+  };
+
+  let plan = [];          // [{type, dur, idx}]
+  let stageIndex = 0;
+  let stageRemaining = 0; // sec
+  let running = false;
+  let ticker = null;
+  let lastTs = 0;
+  let totalLen = 0;
+  let wakeLock = null;
+
+  // ── elements ──
+  const el = id => document.getElementById(id);
+  const root = document.documentElement;
+  const body = document.body;
+  const clock = el('clock'), stageLabel = el('stageLabel'), stageSub = el('stageSub');
+  const pips = el('pips'), elapsedEl = el('elapsed'), remainEl = el('remain');
+  const playBtn = el('playBtn'), playIcon = el('playIcon');
+  const targets = el('targets'), tHr = el('tHr'), tW = el('tW'), tC = el('tC');
+
+  function mmss(s) {
+    s = Math.max(0, Math.round(s));
+    const m = Math.floor(s / 60);
+    return String(m).padStart(2,'0') + ':' + String(s % 60).padStart(2,'0');
+  }
+
+  function buildPlan() {
+    plan = [];
+    if (S.warmup > 0) plan.push({ type:'warmup', dur:S.warmup });
+    for (let i = 0; i < S.intervals; i++) {
+      plan.push({ type:'interval', dur:S.work, idx:i });
+      if (i < S.intervals - 1 && S.recovery > 0) plan.push({ type:'recovery', dur:S.recovery });
+    }
+    if (S.cooldown > 0) plan.push({ type:'cooldown', dur:S.cooldown });
+    totalLen = plan.reduce((a,b)=>a+b.dur, 0);
+    renderPips();
+  }
+
+  function renderPips() {
+    pips.innerHTML = '';
+    for (let i = 0; i < S.intervals; i++) {
+      const p = document.createElement('div');
+      p.className = 'pip'; p.dataset.i = i;
+      pips.appendChild(p);
+    }
+    paintPips();
+  }
+
+  function currentIntervalNo() {
+    // count interval-type stages up to and including current
+    let n = 0;
+    for (let i = 0; i <= stageIndex && i < plan.length; i++) if (plan[i].type === 'interval') n++;
+    return n;
+  }
+
+  function paintPips() {
+    const stage = plan[stageIndex];
+    const all = [...pips.children];
+    let passed = 0;
+    for (let i = 0; i < stageIndex; i++) if (plan[i].type === 'interval') passed++;
+    all.forEach((p, i) => {
+      p.classList.remove('done','active');
+      if (i < passed) p.classList.add('done');
+      else if (stage && stage.type === 'interval' && i === passed) p.classList.add('active');
+    });
+  }
+
+  function applyStage() {
+    const stage = plan[stageIndex];
+    if (!stage) return;
+    const def = STAGE[stage.type];
+    root.style.setProperty('--stage-color', def.color);
+    body.classList.toggle('pulsing', def.pulse && running);
+    stageLabel.textContent = def.label;
+
+    if (stage.type === 'interval') {
+      stageSub.textContent = `Block ${currentIntervalNo()} of ${S.intervals}`;
+      targets.classList.add('live');
+    } else if (stage.type === 'recovery') {
+      stageSub.textContent = 'Easy spin — drop the watts';
+      targets.classList.remove('live');
+    } else if (stage.type === 'warmup') {
+      stageSub.textContent = 'Build gradually';
+      targets.classList.remove('live');
+    } else {
+      stageSub.textContent = 'Nice work — bring it down';
+      targets.classList.remove('live');
+    }
+    paintPips();
+    render();
+  }
+
+  function render() {
+    clock.textContent = mmss(stageRemaining);
+    // totals
+    let done = 0;
+    for (let i = 0; i < stageIndex; i++) done += plan[i].dur;
+    const stage = plan[stageIndex];
+    const intoStage = stage ? (stage.dur - stageRemaining) : 0;
+    const elapsed = done + intoStage;
+    elapsedEl.textContent = mmss(elapsed);
+    remainEl.textContent = mmss(totalLen - elapsed);
+  }
+
+  function setRunningUI(r) {
+    playIcon.innerHTML = r
+      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'   // pause
+      : '<path d="M8 5v14l11-7z"/>';                // play
+    playBtn.setAttribute('aria-label', r ? 'Pause' : 'Start');
+    const stage = plan[stageIndex];
+    body.classList.toggle('pulsing', !!(stage && STAGE[stage.type].pulse && r));
+  }
+
+  // ── timing engine (timestamp-corrected) ──
+  function tick(ts) {
+    if (!running) return;
+    if (!lastTs) lastTs = ts;
+    const dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    stageRemaining -= dt;
+    if (stageRemaining <= 0) {
+      advance(true);
+    } else {
+      render();
+    }
+    if (running) ticker = requestAnimationFrame(tick);
+  }
+
+  function advance() {
+    if (stageIndex < plan.length - 1) {
+      stageIndex++;
+      stageRemaining = plan[stageIndex].dur;
+      applyStage();
+      cue(plan[stageIndex].type);
+    } else {
+      // finished
+      finish();
+    }
+  }
+
+  function finish() {
+    running = false;
+    if (ticker) cancelAnimationFrame(ticker);
+    cue('done');
+    stageLabel.textContent = 'Complete';
+    stageSub.textContent = `${S.intervals} blocks done — well ridden`;
+    clock.textContent = '00:00';
+    root.style.setProperty('--stage-color', 'var(--c-cooldown)');
+    body.classList.remove('pulsing');
+    setRunningUI(false);
+    releaseWake();
+    [...pips.children].forEach(p => { p.classList.remove('active'); p.classList.add('done'); });
+  }
+
+  function start() {
+    if (!plan.length) buildPlan();
+    if (stageIndex >= plan.length) reset();
+    running = true; lastTs = 0;
+    if (plan[stageIndex]) applyStage();
+    setRunningUI(true);
+    requestWake();
+    ticker = requestAnimationFrame(tick);
+  }
+  function pause() {
+    running = false;
+    if (ticker) cancelAnimationFrame(ticker);
+    setRunningUI(false);
+    body.classList.remove('pulsing');
+    releaseWake();
+  }
+  function reset() {
+    pause();
+    buildPlan();
+    stageIndex = 0;
+    stageRemaining = plan.length ? plan[0].dur : 0;
+    applyStage();
+    stageLabel.textContent = plan.length ? STAGE[plan[0].type].label : 'Ready';
+    setRunningUI(false);
+  }
+
+  // ── audio + haptic cues ──
+  let actx = null;
+  function beep(freq, dur, when) {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = freq; o.type = 'sine';
+      o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  }
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function cue(type) {
+    if (type === 'interval') { beep(880, .18); beep(880, .18, .22); buzz([120,80,120]); }
+    else if (type === 'recovery') { beep(440, .25); buzz(150); }
+    else if (type === 'cooldown') { beep(523, .3); buzz(150); }
+    else if (type === 'done') { beep(660,.2); beep(880,.2,.22); beep(1046,.35,.44); buzz([200,100,200,100,300]); }
+  }
+
+  // ── wake lock (keep screen on) ──
+  async function requestWake() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  function releaseWake() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && running) requestWake();
+  });
+
+  // ── controls ──
+  playBtn.addEventListener('click', () => {
+    if (actx && actx.state === 'suspended') actx.resume();
+    else if (!actx) { try { actx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+    running ? pause() : start();
+  });
+  el('resetBtn').addEventListener('click', reset);
+  el('skipBtn').addEventListener('click', () => { if (plan.length) advance(false); });
+
+  // ── settings sheet ──
+  const sheet = el('sheet'), scrim = el('scrim');
+  function openSheet() { syncSettingsUI(); sheet.classList.add('open'); scrim.classList.add('open'); }
+  function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); reset(); }
+  el('gearBtn').addEventListener('click', openSheet);
+  el('doneBtn').addEventListener('click', closeSheet);
+  scrim.addEventListener('click', closeSheet);
+
+  function fmtSetting(k, val) {
+    if (['warmup','cooldown','work','recovery'].includes(k)) return mmss(val);
+    return String(val);
+  }
+  function syncSettingsUI() {
+    Object.keys(S).forEach(k => { const n = el('v-'+k); if (n) n.textContent = fmtSetting(k, S[k]); });
+  }
+  document.querySelectorAll('.step-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const k = b.dataset.k, d = parseInt(b.dataset.d, 10);
+      let v = S[k] + d;
+      const [lo, hi] = BOUNDS[k];
+      v = Math.max(lo, Math.min(hi, v));
+      if (k === 'hrLow' && v >= S.hrHigh) v = S.hrHigh - 1;
+      if (k === 'hrHigh' && v <= S.hrLow) v = S.hrLow + 1;
+      S[k] = v;
+      persist();
+      syncSettingsUI();
+      updateTargetStrip();
+      buildPlan();
+    });
+  });
+  el('resetDefaults').addEventListener('click', () => {
+    S = Object.assign({}, DEFAULTS); persist(); syncSettingsUI(); updateTargetStrip(); buildPlan(); reset();
+  });
+
+  function updateTargetStrip() {
+    tHr.textContent = `${S.hrLow}–${S.hrHigh}`;
+    tW.textContent = S.watts;
+    tC.textContent = S.cadence;
+  }
+
+  // ── init ──
+  updateTargetStrip();
+  buildPlan();
+  reset();
+})();
+</script>
+</body>
+</html>
