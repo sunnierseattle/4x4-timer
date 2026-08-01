@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>4×4 Interval Timer</title>
+<title>Interval Timer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,8 +22,10 @@
     --text-dim: #3A3A48;
 
     --c-warmup:   #4FC3F7;
-    --c-interval: #FF3B30;
+    --c-work:     #FF3B30;
     --c-recovery: #FF9500;
+    --c-steady:   #7E57C2;
+    --c-sprint:   #FFD54F;
     --c-cooldown: #4CAF50;
     --c-idle:     #8E8E9A;
 
@@ -79,6 +81,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
   }
   .workout-title {
     font-family: 'JetBrains Mono', monospace;
@@ -87,9 +90,17 @@
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--text-secondary);
+    display: flex; align-items: center; gap: 7px;
+    cursor: pointer;
+    min-width: 0;
   }
+  .workout-title span {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .workout-title svg { width: 11px; height: 11px; flex: none; opacity: .7; }
+  .workout-title:active { color: var(--text-primary); }
   .gear {
-    width: 38px; height: 38px;
+    width: 38px; height: 38px; flex: none;
     display: grid; place-items: center;
     border-radius: 11px;
     background: var(--surface);
@@ -101,14 +112,28 @@
   .gear:active { color: var(--text-primary); border-color: var(--stage-color); }
   .gear svg { width: 18px; height: 18px; }
 
-  .progress-pips { display: flex; gap: 7px; }
-  .pip {
-    width: 26px; height: 4px; border-radius: 2px;
-    background: var(--text-dim);
-    transition: background .3s;
+  /* ── Proportional timeline ── */
+  .tl {
+    display: flex; gap: 2px;
+    width: 100%; max-width: 420px; height: 8px;
   }
-  .pip.done   { background: var(--text-secondary); }
-  .pip.active { background: var(--stage-color); }
+  .tl-seg {
+    border-radius: 2px;
+    background: var(--seg, var(--text-dim));
+    opacity: .26;
+    position: relative;
+    overflow: hidden;
+    transition: opacity .3s;
+    min-width: 2px;
+  }
+  .tl-seg.done { opacity: .8; }
+  .tl-seg.now  { opacity: .34; }
+  .tl-seg.now::after {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: 0;
+    width: var(--fill, 0%);
+    background: var(--seg);
+  }
 
   /* ── Center stage ── */
   .stage {
@@ -128,6 +153,7 @@
     text-transform: uppercase;
     color: var(--stage-color);
     transition: color .5s;
+    text-align: center;
   }
   .stage-sub {
     font-size: 13px;
@@ -135,6 +161,7 @@
     letter-spacing: 0.04em;
     color: var(--text-secondary);
     min-height: 16px;
+    text-align: center;
   }
   .clock {
     font-family: 'JetBrains Mono', monospace;
@@ -152,32 +179,35 @@
     display: flex;
     gap: 0;
     width: 100%;
-    max-width: 360px;
+    max-width: 400px;
     border: 1px solid var(--border);
     border-radius: 14px;
     overflow: hidden;
     background: var(--surface);
     opacity: 0.45;
     transition: opacity .4s, border-color .4s;
+    min-height: 56px;
   }
   .targets.live { opacity: 1; border-color: color-mix(in srgb, var(--stage-color) 40%, var(--border)); }
   .target {
     flex: 1;
-    padding: 11px 6px 12px;
+    padding: 11px 4px 12px;
     text-align: center;
     border-right: 1px solid var(--border);
+    min-width: 0;
   }
   .target:last-child { border-right: none; }
   .target .v {
     font-family: 'JetBrains Mono', monospace;
     font-weight: 700;
-    font-size: 18px;
+    font-size: 17px;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .target .k {
     font-size: 10px;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--text-secondary);
     margin-top: 3px;
@@ -217,7 +247,7 @@
   }
   .btn.primary svg { width: 34px; height: 34px; }
 
-  /* ── Settings sheet ── */
+  /* ── Sheet ── */
   .sheet-scrim {
     position: fixed; inset: 0; z-index: 10;
     background: rgba(0,0,0,0.55);
@@ -244,15 +274,15 @@
     text-transform: uppercase; color: var(--text-secondary);
     margin-bottom: 4px;
   }
-  .sheet .hint { font-size: 12px; color: var(--text-dim); margin-bottom: 18px; line-height: 1.4; }
+  .sheet .hint { font-size: 12px; color: var(--text-dim); margin-bottom: 18px; line-height: 1.45; }
 
   .row {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 0; border-bottom: 1px solid var(--border);
+    padding: 13px 0; border-bottom: 1px solid var(--border); gap: 14px;
   }
   .row .rlabel { font-size: 15px; font-weight: 500; color: var(--text-primary); }
   .row .rsub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; letter-spacing: .04em; }
-  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper { display: flex; align-items: center; gap: 12px; flex: none; }
   .step-btn {
     width: 34px; height: 34px; border-radius: 10px;
     background: var(--surface-2); border: 1px solid var(--border);
@@ -264,14 +294,45 @@
   .step-val {
     font-family: 'JetBrains Mono', monospace;
     font-weight: 700; font-size: 17px; color: var(--text-primary);
-    min-width: 58px; text-align: center; font-variant-numeric: tabular-nums;
+    min-width: 62px; text-align: center; font-variant-numeric: tabular-nums;
   }
   .section-cap {
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
-    color: var(--c-interval); margin: 22px 0 2px;
+    color: var(--c-work); margin: 22px 0 2px;
   }
   .section-cap.t { color: var(--text-secondary); }
+
+  /* Workout picker */
+  .wo {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 0; border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .wo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); flex: none; }
+  .wo.sel .wo-dot { background: var(--c-work); box-shadow: 0 0 10px var(--c-work); }
+  .wo-name { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .wo.sel .wo-name { color: var(--text-primary); }
+  .wo-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; letter-spacing: .04em; }
+
+  /* Segment list (read-only) */
+  .seglist { margin-top: 6px; }
+  .segrow {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .segbar { width: 3px; align-self: stretch; border-radius: 2px; background: var(--seg); flex: none; }
+  .segname { flex: 1; color: var(--text-primary); }
+  .segdur {
+    font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);
+    font-variant-numeric: tabular-nums; flex: none;
+  }
+  .segtgt {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: var(--text-secondary); flex: none; min-width: 74px; text-align: right;
+  }
+
   .done-btn {
     width: 100%; margin-top: 24px; padding: 16px;
     border-radius: 14px; border: none; cursor: pointer;
@@ -287,6 +348,18 @@
     color: var(--text-secondary); font-size: 13px; font-weight: 500;
   }
 
+  /* Test harness */
+  #testout {
+    position: fixed; inset: 0; z-index: 99; overflow: auto;
+    background: var(--bg); color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    padding: 28px; line-height: 1.65;
+  }
+  #testout .pass { color: #4CAF50; }
+  #testout .fail { color: #FF3B30; font-weight: 700; }
+  #testout h1 { font-size: 18px; margin-bottom: 16px; letter-spacing: .1em; }
+  #testout .sum { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 15px; }
+
   @media (prefers-reduced-motion: reduce) {
     body.pulsing::before { animation: none; }
     * { transition-duration: 0.01ms !important; }
@@ -296,23 +369,22 @@
 <body>
   <div id="app">
     <div class="top-bar">
-      <div class="workout-title">4×4 Interval</div>
+      <div class="workout-title" id="woBtn" aria-label="Choose workout">
+        <span id="woName">4×4 Norwegian</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
       <div class="gear" id="gearBtn" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </div>
     </div>
 
-    <div class="progress-pips" id="pips"></div>
+    <div class="tl" id="tl"></div>
 
     <div class="stage">
       <div class="stage-label" id="stageLabel">Ready</div>
       <div class="stage-sub" id="stageSub">Tap start to begin</div>
       <div class="clock" id="clock">00:00</div>
-      <div class="targets" id="targets">
-        <div class="target"><div class="v" id="tHr">155–163</div><div class="k">HR bpm</div></div>
-        <div class="target"><div class="v" id="tW">228</div><div class="k">Watts</div></div>
-        <div class="target"><div class="v" id="tC">85</div><div class="k">RPM</div></div>
-      </div>
+      <div class="targets" id="targets"></div>
     </div>
 
     <div class="bottom">
@@ -334,108 +406,106 @@
     </div>
   </div>
 
-  <!-- Settings -->
+  <!-- Sheet -->
   <div class="sheet-scrim" id="scrim"></div>
   <div class="sheet" id="sheet">
     <div class="grabber"></div>
-    <h2>Workout Settings</h2>
-    <div class="hint">Tune the protocol. Targets seed to a 172 bpm max — Zone 5 lands at 155–163.</div>
-
-    <div class="section-cap t">Structure</div>
-    <div class="row">
-      <div><div class="rlabel">Intervals</div><div class="rsub">number of work blocks</div></div>
-      <div class="stepper"><div class="step-btn" data-k="intervals" data-d="-1">−</div><div class="step-val" id="v-intervals">4</div><div class="step-btn" data-k="intervals" data-d="1">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">Warm-up</div><div class="rsub">minutes</div></div>
-      <div class="stepper"><div class="step-btn" data-k="warmup" data-d="-1">−</div><div class="step-val" id="v-warmup">10:00</div><div class="step-btn" data-k="warmup" data-d="1">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">Cool-down</div><div class="rsub">minutes</div></div>
-      <div class="stepper"><div class="step-btn" data-k="cooldown" data-d="-1">−</div><div class="step-val" id="v-cooldown">5:00</div><div class="step-btn" data-k="cooldown" data-d="1">+</div></div>
-    </div>
-
-    <div class="section-cap">Work / Recovery</div>
-    <div class="row">
-      <div><div class="rlabel">Work block</div><div class="rsub">minutes : seconds</div></div>
-      <div class="stepper"><div class="step-btn" data-k="work" data-d="-15">−</div><div class="step-val" id="v-work">4:00</div><div class="step-btn" data-k="work" data-d="15">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">Recovery</div><div class="rsub">between blocks</div></div>
-      <div class="stepper"><div class="step-btn" data-k="recovery" data-d="-15">−</div><div class="step-val" id="v-recovery">3:00</div><div class="step-btn" data-k="recovery" data-d="15">+</div></div>
-    </div>
-
-    <div class="section-cap t">Targets (display only)</div>
-    <div class="row">
-      <div><div class="rlabel">HR low</div><div class="rsub">Zone 5 floor, bpm</div></div>
-      <div class="stepper"><div class="step-btn" data-k="hrLow" data-d="-1">−</div><div class="step-val" id="v-hrLow">155</div><div class="step-btn" data-k="hrLow" data-d="1">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">HR high</div><div class="rsub">Zone 5 ceiling, bpm</div></div>
-      <div class="stepper"><div class="step-btn" data-k="hrHigh" data-d="-1">−</div><div class="step-val" id="v-hrHigh">163</div><div class="step-btn" data-k="hrHigh" data-d="1">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">Power</div><div class="rsub">target watts</div></div>
-      <div class="stepper"><div class="step-btn" data-k="watts" data-d="-5">−</div><div class="step-val" id="v-watts">228</div><div class="step-btn" data-k="watts" data-d="5">+</div></div>
-    </div>
-    <div class="row">
-      <div><div class="rlabel">Cadence</div><div class="rsub">target rpm</div></div>
-      <div class="stepper"><div class="step-btn" data-k="cadence" data-d="-1">−</div><div class="step-val" id="v-cadence">85</div><div class="step-btn" data-k="cadence" data-d="1">+</div></div>
-    </div>
-
+    <div id="sheetBody"></div>
     <button class="done-btn" id="doneBtn">Done</button>
     <button class="reset-defaults" id="resetDefaults">Reset to defaults</button>
   </div>
 
 <script>
 (function () {
+  'use strict';
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  WORKOUT LIBRARY — author rides here.
+  //
+  //  A workout is either:
+  //    · generator:'intervals'  → built from the tunable 4×4 settings
+  //    · segments:[...]         → an explicit list, each with its own targets
+  //
+  //  Segment fields:
+  //    t     type: warmup | work | recovery | steady | sprint | cooldown
+  //    dur   seconds
+  //    label optional override for the big stage label
+  //    cue   optional coaching line under the label
+  //    w     watts    — number, [lo,hi], or a string like 'MAX'
+  //    rpm   cadence  — number or [lo,hi]
+  //    hr    heart rate — number or [lo,hi]
+  //    res   resistance % — number or [lo,hi]
+  //    scored  false → excluded from the "scored" total shown in settings
+  // ═══════════════════════════════════════════════════════════════════
+  const WORKOUTS = [
+    {
+      id: '4x4',
+      name: '4×4 Norwegian',
+      generator: 'intervals',
+      blurb: '4 × 4 min at Z5, 3 min recovery'
+    },
+    {
+      id: 'ftp20',
+      name: 'FTP Test — 20 min',
+      blurb: 'Flat-paced 20 min, target 258–265 W',
+      segments: [
+        { t:'warmup', dur:600, label:'Warm-up', cue:'Easy Z2 — not scored, no sprints',
+          hr:[110,135], rpm:85, scored:false },
+        { t:'work', dur:60,  label:'Open',  cue:'Resistance to ~55% inside 90 s',
+          w:252, hr:[140,155], rpm:85, res:55 },
+        { t:'work', dur:240, label:'Build', cue:'The 5 min you gave away last time',
+          w:[256,260], hr:[152,160], rpm:85, res:[55,57] },
+        { t:'work', dur:600, label:'Hold',  cue:'Settle in. Flat, not building',
+          w:[260,265], hr:[158,162], rpm:85, res:[57,60] },
+        { t:'work', dur:180, label:'Press', cue:'⚠ You faded here last time — hold resistance',
+          w:[265,270], hr:[160,166], rpm:85, res:[60,62] },
+        { t:'work', dur:90,  label:'Empty it', cue:'Spend what is left',
+          w:[270,275], hr:[164,169], rpm:85, res:[62,64] },
+        { t:'sprint', dur:30, label:'Sprint', cue:'Everything — repeat the 5/31 finish',
+          w:'MAX', hr:'MAX', rpm:[95,105], res:64 },
+        { t:'cooldown', dur:300, label:'Cool-down', cue:'Bring it down', rpm:80, scored:false }
+      ]
+    },
+    {
+      id: 'z2',
+      name: 'Zone 2 — 60 min',
+      blurb: 'Steady aerobic, LT1 ~133–135 bpm',
+      segments: [
+        { t:'warmup', dur:300, label:'Warm-up', cue:'Spin up gently', rpm:85, scored:false },
+        { t:'steady', dur:3000, label:'Zone 2', cue:'Conversational — watts at HR, not HR at watts',
+          w:[160,180], hr:[120,135], rpm:[85,90] },
+        { t:'cooldown', dur:300, label:'Cool-down', cue:'Easy spin', rpm:80, scored:false }
+      ]
+    }
+  ];
+
   const DEFAULTS = {
-    intervals: 4,
-    warmup: 600,    // sec
-    cooldown: 300,
-    work: 240,
-    recovery: 180,
-    hrLow: 155, hrHigh: 163, watts: 228, cadence: 85
+    workoutId: '4x4',
+    intervals: 4, warmup: 600, cooldown: 300, work: 240, recovery: 180,
+    hrLow: 155, hrHigh: 163, watts: 228, cadence: 85,
+    powerOffset: 0
   };
 
   const BOUNDS = {
     intervals: [1, 10], warmup: [0, 1800], cooldown: [0, 1800],
     work: [30, 600], recovery: [0, 600],
-    hrLow: [80, 210], hrHigh: [90, 220], watts: [50, 600], cadence: [40, 130]
+    hrLow: [80, 210], hrHigh: [90, 220], watts: [50, 600], cadence: [40, 130],
+    powerOffset: [-60, 60]
   };
-
-  // ── settings load/save (graceful: localStorage on a real device, in-memory in preview) ──
-  let S = Object.assign({}, DEFAULTS);
-  try {
-    const saved = localStorage.getItem('fourbyfour');
-    if (saved) S = Object.assign({}, DEFAULTS, JSON.parse(saved));
-  } catch (e) {}
-  function persist() { try { localStorage.setItem('fourbyfour', JSON.stringify(S)); } catch (e) {} }
 
   const STAGE = {
-    warmup:   { label: 'Warm-up',  color: 'var(--c-warmup)',   pulse: false },
-    interval: { label: 'Push',     color: 'var(--c-interval)', pulse: true  },
-    recovery: { label: 'Recover',  color: 'var(--c-recovery)', pulse: false },
-    cooldown: { label: 'Cool-down',color: 'var(--c-cooldown)', pulse: false }
+    warmup:   { label: 'Warm-up',   color: 'var(--c-warmup)',   pulse: false },
+    work:     { label: 'Push',      color: 'var(--c-work)',     pulse: true  },
+    recovery: { label: 'Recover',   color: 'var(--c-recovery)', pulse: false },
+    steady:   { label: 'Steady',    color: 'var(--c-steady)',   pulse: false },
+    sprint:   { label: 'Sprint',    color: 'var(--c-sprint)',   pulse: true  },
+    cooldown: { label: 'Cool-down', color: 'var(--c-cooldown)', pulse: false }
   };
 
-  let plan = [];          // [{type, dur, idx}]
-  let stageIndex = 0;
-  let stageRemaining = 0; // sec
-  let running = false;
-  let ticker = null;
-  let lastTs = 0;
-  let totalLen = 0;
-  let wakeLock = null;
-
-  // ── elements ──
-  const el = id => document.getElementById(id);
-  const root = document.documentElement;
-  const body = document.body;
-  const clock = el('clock'), stageLabel = el('stageLabel'), stageSub = el('stageSub');
-  const pips = el('pips'), elapsedEl = el('elapsed'), remainEl = el('remain');
-  const playBtn = el('playBtn'), playIcon = el('playIcon');
-  const targets = el('targets'), tHr = el('tHr'), tW = el('tW'), tC = el('tC');
+  // ═══════════════════════════════════════════════════════════════════
+  //  PURE FUNCTIONS — everything below is side-effect free and tested
+  //  by the ?test harness at the bottom of this file.
+  // ═══════════════════════════════════════════════════════════════════
 
   function mmss(s) {
     s = Math.max(0, Math.round(s));
@@ -443,118 +513,344 @@
     return String(m).padStart(2,'0') + ':' + String(s % 60).padStart(2,'0');
   }
 
+  function getWorkout(id) {
+    return WORKOUTS.find(w => w.id === id) || WORKOUTS[0];
+  }
+
+  /** Shift a watts target by an offset. Strings ('MAX') and undefined pass through. */
+  function shiftWatts(w, off) {
+    if (!off || w == null) return w;
+    if (typeof w === 'string') return w;
+    if (Array.isArray(w)) return w.map(x => x + off);
+    return w + off;
+  }
+
+  /**
+   * Expand a workout definition into a flat segment list.
+   * Generator workouts are built from `s`; explicit ones are copied and
+   * have `powerOffset` applied to their watt targets.
+   */
+  function buildSegments(workout, s) {
+    const out = [];
+    if (workout.generator === 'intervals') {
+      if (s.warmup > 0) out.push({ t:'warmup', dur:s.warmup, cue:'Build gradually', scored:false });
+      for (let i = 0; i < s.intervals; i++) {
+        out.push({
+          t:'work', dur:s.work,
+          cue:`Block ${i+1} of ${s.intervals}`,
+          w: shiftWatts(s.watts, s.powerOffset),
+          hr: [s.hrLow, s.hrHigh],
+          rpm: s.cadence
+        });
+        if (i < s.intervals - 1 && s.recovery > 0) {
+          out.push({ t:'recovery', dur:s.recovery, cue:'Easy spin — drop the watts' });
+        }
+      }
+      if (s.cooldown > 0) out.push({ t:'cooldown', dur:s.cooldown, cue:'Nice work — bring it down', scored:false });
+      return out;
+    }
+    return (workout.segments || []).map(seg =>
+      Object.assign({}, seg, { w: shiftWatts(seg.w, s.powerOffset) })
+    );
+  }
+
+  function totalDuration(segs) {
+    return segs.reduce((a, b) => a + b.dur, 0);
+  }
+
+  /** Duration of only the segments that count toward the workout's headline effort. */
+  function scoredDuration(segs) {
+    return segs.reduce((a, b) => a + (b.scored === false ? 0 : b.dur), 0);
+  }
+
+  /** Format a target value: 260 → "260", [256,260] → "256–260", 'MAX' → "MAX". */
+  function fmtTarget(v) {
+    if (v == null) return null;
+    if (Array.isArray(v)) return v[0] === v[1] ? String(v[0]) : `${v[0]}–${v[1]}`;
+    return String(v);
+  }
+
+  /** Which target cells to show for a segment, in fixed order, omitting absent ones. */
+  function targetCells(seg) {
+    if (!seg) return [];
+    const defs = [['hr','HR bpm'], ['w','Watts'], ['rpm','RPM'], ['res','Resist %']];
+    return defs
+      .filter(([k]) => seg[k] != null)
+      .map(([k, label]) => ({ key:k, label, value: fmtTarget(seg[k]) }));
+  }
+
+  function segLabel(seg) {
+    return seg.label || STAGE[seg.t].label;
+  }
+
+  /** Index of the segment containing `elapsed`, plus how far into it. */
+  function locate(segs, elapsed) {
+    let acc = 0;
+    for (let i = 0; i < segs.length; i++) {
+      if (elapsed < acc + segs[i].dur) return { index:i, into: elapsed - acc };
+      acc += segs[i].dur;
+    }
+    const last = segs.length - 1;
+    return { index: last, into: last >= 0 ? segs[last].dur : 0 };
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  TEST HARNESS  —  open this file with ?test
+  // ═══════════════════════════════════════════════════════════════════
+  if (location.search.indexOf('test') !== -1) {
+    const results = [];
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    function t(name, fn) {
+      try { const r = fn(); results.push([r === true, name, r === true ? '' : String(r)]); }
+      catch (e) { results.push([false, name, e.message]); }
+    }
+    const base = Object.assign({}, DEFAULTS);
+    const gen = getWorkout('4x4');
+    const ftp = getWorkout('ftp20');
+
+    t('4×4 default builds warmup + 4 work + 3 recovery + cooldown = 9 segments', () => {
+      const segs = buildSegments(gen, base);
+      return segs.length === 9 || `got ${segs.length}`;
+    });
+    t('4×4 has no trailing recovery after the last work block', () => {
+      const segs = buildSegments(gen, base);
+      return segs[segs.length - 1].t === 'cooldown' && segs[segs.length - 2].t === 'work'
+        || `tail was ${segs.slice(-2).map(s=>s.t)}`;
+    });
+    t('4×4 total = 10 + 4×4 + 3×3 + 5 = 40 min', () => {
+      const total = totalDuration(buildSegments(gen, base));
+      return total === 2400 || `got ${total}s`;
+    });
+    t('4×4 scored total excludes warm-up and cool-down = 25 min', () => {
+      const sc = scoredDuration(buildSegments(gen, base));
+      return sc === 1500 || `got ${sc}s`;
+    });
+    t('intervals=1 produces no recovery segments', () => {
+      const segs = buildSegments(gen, Object.assign({}, base, { intervals: 1 }));
+      return segs.filter(s => s.t === 'recovery').length === 0 || 'found recovery';
+    });
+    t('warmup=0 omits the warm-up segment', () => {
+      const segs = buildSegments(gen, Object.assign({}, base, { warmup: 0 }));
+      return segs[0].t === 'work' || `first was ${segs[0].t}`;
+    });
+    t('recovery=0 omits recovery but keeps all work blocks', () => {
+      const segs = buildSegments(gen, Object.assign({}, base, { recovery: 0 }));
+      return segs.filter(s => s.t === 'work').length === 4
+        && segs.filter(s => s.t === 'recovery').length === 0 || 'wrong counts';
+    });
+    t('FTP test scored block is exactly 20:00', () => {
+      const sc = scoredDuration(buildSegments(ftp, base));
+      return sc === 1200 || `got ${sc}s`;
+    });
+    t('FTP test warm-up and cool-down are marked unscored', () => {
+      const segs = buildSegments(ftp, base);
+      return segs[0].scored === false && segs[segs.length-1].scored === false || 'not marked';
+    });
+    t('powerOffset shifts numeric and range watt targets', () => {
+      const segs = buildSegments(ftp, Object.assign({}, base, { powerOffset: 10 }));
+      return segs[1].w === 262 && eq(segs[2].w, [266, 270]) || `got ${segs[1].w} / ${segs[2].w}`;
+    });
+    t('powerOffset leaves string targets like MAX alone', () => {
+      const segs = buildSegments(ftp, Object.assign({}, base, { powerOffset: 10 }));
+      const sp = segs.find(s => s.t === 'sprint');
+      return sp.w === 'MAX' || `got ${sp.w}`;
+    });
+    t('powerOffset does not mutate the WORKOUTS source data', () => {
+      buildSegments(ftp, Object.assign({}, base, { powerOffset: 25 }));
+      return getWorkout('ftp20').segments[1].w === 252 || 'source mutated';
+    });
+    t('fmtTarget renders single, range, equal-range and string', () => {
+      return fmtTarget(252) === '252' && fmtTarget([256,260]) === '256–260'
+        && fmtTarget([85,85]) === '85' && fmtTarget('MAX') === 'MAX'
+        && fmtTarget(null) === null || 'bad formatting';
+    });
+    t('targetCells omits absent targets and keeps hr/w/rpm/res order', () => {
+      const cells = targetCells({ t:'work', dur:60, w:252, rpm:85 });
+      return eq(cells.map(c => c.key), ['w','rpm']) || `got ${cells.map(c=>c.key)}`;
+    });
+    t('targetCells returns all four when all present', () => {
+      const cells = targetCells({ t:'work', dur:60, hr:[1,2], w:3, rpm:4, res:5 });
+      return eq(cells.map(c => c.key), ['hr','w','rpm','res']) || 'wrong order';
+    });
+    t('segLabel prefers explicit label, falls back to stage default', () => {
+      return segLabel({ t:'work', label:'Hold' }) === 'Hold'
+        && segLabel({ t:'recovery' }) === 'Recover' || 'bad label';
+    });
+    t('locate finds the right segment and offset mid-workout', () => {
+      const segs = buildSegments(gen, base);      // 600 warmup, then 240 work
+      const a = locate(segs, 0);
+      const b = locate(segs, 599);
+      const c = locate(segs, 600);
+      const d = locate(segs, 700);
+      return a.index === 0 && b.index === 0 && c.index === 1 && d.index === 1 && d.into === 100
+        || `got ${JSON.stringify([a,b,c,d])}`;
+    });
+    t('locate clamps past the end instead of running off', () => {
+      const segs = buildSegments(gen, base);
+      const r = locate(segs, 999999);
+      return r.index === segs.length - 1 || `got ${r.index}`;
+    });
+    t('every workout in the library builds without throwing', () => {
+      WORKOUTS.forEach(w => { const s = buildSegments(w, base); if (!s.length) throw new Error(w.id + ' empty'); });
+      return true;
+    });
+    t('every segment type used in the library has a STAGE definition', () => {
+      const missing = [];
+      WORKOUTS.forEach(w => buildSegments(w, base).forEach(s => { if (!STAGE[s.t]) missing.push(s.t); }));
+      return missing.length === 0 || `missing: ${missing.join(',')}`;
+    });
+    t('mmss pads and floors correctly', () => {
+      return mmss(0) === '00:00' && mmss(59.4) === '00:59' && mmss(600) === '10:00'
+        && mmss(-5) === '00:00' || 'bad mmss';
+    });
+
+    const pass = results.filter(r => r[0]).length;
+    const out = document.createElement('div');
+    out.id = 'testout';
+    out.innerHTML = '<h1>PLAN BUILDER TESTS</h1>' + results.map(([ok, name, msg]) =>
+      `<div class="${ok ? 'pass' : 'fail'}">${ok ? '✓' : '✗'} ${name}${msg ? ' — ' + msg : ''}</div>`
+    ).join('') + `<div class="sum ${pass === results.length ? 'pass' : 'fail'}">${pass} / ${results.length} passing</div>`;
+    document.body.appendChild(out);
+    return;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  APP
+  // ═══════════════════════════════════════════════════════════════════
+
+  let S = Object.assign({}, DEFAULTS);
+  try {
+    const saved = localStorage.getItem('fourbyfour');
+    if (saved) S = Object.assign({}, DEFAULTS, JSON.parse(saved));
+  } catch (e) {}
+  function persist() { try { localStorage.setItem('fourbyfour', JSON.stringify(S)); } catch (e) {} }
+
+  let workout = getWorkout(S.workoutId);
+  let plan = [];
+  let stageIndex = 0;
+  let stageRemaining = 0;
+  let running = false;
+  let ticker = null;
+  let lastTs = 0;
+  let totalLen = 0;
+  let wakeLock = null;
+  let planDirty = false;   // set when a setting changes; closeSheet only resets if true
+
+  const el = id => document.getElementById(id);
+  const root = document.documentElement;
+  const body = document.body;
+  const clock = el('clock'), stageLabel = el('stageLabel'), stageSub = el('stageSub');
+  const tl = el('tl'), elapsedEl = el('elapsed'), remainEl = el('remain');
+  const playBtn = el('playBtn'), playIcon = el('playIcon');
+  const targets = el('targets');
+
   function buildPlan() {
-    plan = [];
-    if (S.warmup > 0) plan.push({ type:'warmup', dur:S.warmup });
-    for (let i = 0; i < S.intervals; i++) {
-      plan.push({ type:'interval', dur:S.work, idx:i });
-      if (i < S.intervals - 1 && S.recovery > 0) plan.push({ type:'recovery', dur:S.recovery });
-    }
-    if (S.cooldown > 0) plan.push({ type:'cooldown', dur:S.cooldown });
-    totalLen = plan.reduce((a,b)=>a+b.dur, 0);
-    renderPips();
+    workout = getWorkout(S.workoutId);
+    plan = buildSegments(workout, S);
+    totalLen = totalDuration(plan);
+    el('woName').textContent = workout.name;
+    renderTimeline();
   }
 
-  function renderPips() {
-    pips.innerHTML = '';
-    for (let i = 0; i < S.intervals; i++) {
-      const p = document.createElement('div');
-      p.className = 'pip'; p.dataset.i = i;
-      pips.appendChild(p);
-    }
-    paintPips();
+  function renderTimeline() {
+    tl.innerHTML = '';
+    plan.forEach((seg, i) => {
+      const d = document.createElement('div');
+      d.className = 'tl-seg';
+      d.style.flexGrow = seg.dur;
+      d.style.setProperty('--seg', STAGE[seg.t].color);
+      d.dataset.i = i;
+      tl.appendChild(d);
+    });
+    paintTimeline();
   }
 
-  function currentIntervalNo() {
-    // count interval-type stages up to and including current
-    let n = 0;
-    for (let i = 0; i <= stageIndex && i < plan.length; i++) if (plan[i].type === 'interval') n++;
-    return n;
-  }
-
-  function paintPips() {
-    const stage = plan[stageIndex];
-    const all = [...pips.children];
-    let passed = 0;
-    for (let i = 0; i < stageIndex; i++) if (plan[i].type === 'interval') passed++;
-    all.forEach((p, i) => {
-      p.classList.remove('done','active');
-      if (i < passed) p.classList.add('done');
-      else if (stage && stage.type === 'interval' && i === passed) p.classList.add('active');
+  function paintTimeline() {
+    const kids = [...tl.children];
+    const seg = plan[stageIndex];
+    kids.forEach((d, i) => {
+      d.classList.remove('done', 'now');
+      if (i < stageIndex) d.classList.add('done');
+      else if (i === stageIndex) {
+        d.classList.add('now');
+        const frac = seg ? (seg.dur - stageRemaining) / seg.dur : 0;
+        d.style.setProperty('--fill', Math.max(0, Math.min(1, frac)) * 100 + '%');
+      }
     });
   }
 
+  function renderTargets() {
+    const seg = plan[stageIndex];
+    const cells = targetCells(seg);
+    targets.innerHTML = cells.length
+      ? cells.map(c => `<div class="target"><div class="v">${c.value}</div><div class="k">${c.label}</div></div>`).join('')
+      : `<div class="target"><div class="v">—</div><div class="k">no targets</div></div>`;
+    const live = seg && (seg.t === 'work' || seg.t === 'sprint' || seg.t === 'steady');
+    targets.classList.toggle('live', !!live);
+  }
+
   function applyStage() {
-    const stage = plan[stageIndex];
-    if (!stage) return;
-    const def = STAGE[stage.type];
+    const seg = plan[stageIndex];
+    if (!seg) return;
+    const def = STAGE[seg.t];
     root.style.setProperty('--stage-color', def.color);
     body.classList.toggle('pulsing', def.pulse && running);
-    stageLabel.textContent = def.label;
-
-    if (stage.type === 'interval') {
-      stageSub.textContent = `Block ${currentIntervalNo()} of ${S.intervals}`;
-      targets.classList.add('live');
-    } else if (stage.type === 'recovery') {
-      stageSub.textContent = 'Easy spin — drop the watts';
-      targets.classList.remove('live');
-    } else if (stage.type === 'warmup') {
-      stageSub.textContent = 'Build gradually';
-      targets.classList.remove('live');
-    } else {
-      stageSub.textContent = 'Nice work — bring it down';
-      targets.classList.remove('live');
-    }
-    paintPips();
+    stageLabel.textContent = segLabel(seg);
+    stageSub.textContent = seg.cue || '';
+    renderTargets();
+    paintTimeline();
     render();
   }
 
   function render() {
     clock.textContent = mmss(stageRemaining);
-    // totals
     let done = 0;
     for (let i = 0; i < stageIndex; i++) done += plan[i].dur;
-    const stage = plan[stageIndex];
-    const intoStage = stage ? (stage.dur - stageRemaining) : 0;
-    const elapsed = done + intoStage;
+    const seg = plan[stageIndex];
+    const elapsed = done + (seg ? seg.dur - stageRemaining : 0);
     elapsedEl.textContent = mmss(elapsed);
     remainEl.textContent = mmss(totalLen - elapsed);
+    paintTimeline();
   }
 
   function setRunningUI(r) {
     playIcon.innerHTML = r
-      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'   // pause
-      : '<path d="M8 5v14l11-7z"/>';                // play
+      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
     playBtn.setAttribute('aria-label', r ? 'Pause' : 'Start');
-    const stage = plan[stageIndex];
-    body.classList.toggle('pulsing', !!(stage && STAGE[stage.type].pulse && r));
+    const seg = plan[stageIndex];
+    body.classList.toggle('pulsing', !!(seg && STAGE[seg.t].pulse && r));
   }
 
-  // ── timing engine (timestamp-corrected) ──
+  // ── timing engine ──
+  // Carries overshoot forward so a backgrounded tab (huge dt) skips through
+  // as many stages as actually elapsed, instead of losing the remainder.
   function tick(ts) {
     if (!running) return;
     if (!lastTs) lastTs = ts;
-    const dt = (ts - lastTs) / 1000;
+    let dt = (ts - lastTs) / 1000;
     lastTs = ts;
-    stageRemaining -= dt;
-    if (stageRemaining <= 0) {
-      advance(true);
-    } else {
-      render();
+
+    let guard = plan.length + 2;   // a malformed 0-duration segment must not spin forever
+    while (dt > 0 && running && guard-- > 0) {
+      if (dt < stageRemaining) { stageRemaining -= dt; dt = 0; }
+      else {
+        dt -= stageRemaining;
+        stageRemaining = 0;
+        if (stageIndex >= plan.length - 1) { finish(); return; }
+        advance();
+      }
     }
+    render();
     if (running) ticker = requestAnimationFrame(tick);
   }
 
-  function advance() {
-    if (stageIndex < plan.length - 1) {
-      stageIndex++;
-      stageRemaining = plan[stageIndex].dur;
-      applyStage();
-      cue(plan[stageIndex].type);
-    } else {
-      // finished
-      finish();
-    }
+  function advance(playCue) {
+    if (stageIndex >= plan.length - 1) { finish(); return; }
+    stageIndex++;
+    stageRemaining = plan[stageIndex].dur;
+    applyStage();
+    if (playCue !== false) cue(plan[stageIndex].t);
   }
 
   function finish() {
@@ -562,13 +858,15 @@
     if (ticker) cancelAnimationFrame(ticker);
     cue('done');
     stageLabel.textContent = 'Complete';
-    stageSub.textContent = `${S.intervals} blocks done — well ridden`;
+    stageSub.textContent = `${workout.name} — well ridden`;
     clock.textContent = '00:00';
+    stageIndex = plan.length - 1;
+    stageRemaining = 0;
     root.style.setProperty('--stage-color', 'var(--c-cooldown)');
     body.classList.remove('pulsing');
     setRunningUI(false);
     releaseWake();
-    [...pips.children].forEach(p => { p.classList.remove('active'); p.classList.add('done'); });
+    [...tl.children].forEach(d => { d.classList.remove('now'); d.classList.add('done'); });
   }
 
   function start() {
@@ -593,7 +891,6 @@
     stageIndex = 0;
     stageRemaining = plan.length ? plan[0].dur : 0;
     applyStage();
-    stageLabel.textContent = plan.length ? STAGE[plan[0].type].label : 'Ready';
     setRunningUI(false);
   }
 
@@ -614,13 +911,15 @@
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
   function cue(type) {
-    if (type === 'interval') { beep(880, .18); beep(880, .18, .22); buzz([120,80,120]); }
-    else if (type === 'recovery') { beep(440, .25); buzz(150); }
-    else if (type === 'cooldown') { beep(523, .3); buzz(150); }
-    else if (type === 'done') { beep(660,.2); beep(880,.2,.22); beep(1046,.35,.44); buzz([200,100,200,100,300]); }
+    if (type === 'work')          { beep(880,.18); beep(880,.18,.22); buzz([120,80,120]); }
+    else if (type === 'sprint')   { beep(1046,.14); beep(1046,.14,.18); beep(1318,.3,.36); buzz([90,60,90,60,180]); }
+    else if (type === 'recovery') { beep(440,.25); buzz(150); }
+    else if (type === 'steady')   { beep(587,.25); buzz(150); }
+    else if (type === 'cooldown') { beep(523,.3);  buzz(150); }
+    else if (type === 'done')     { beep(660,.2); beep(880,.2,.22); beep(1046,.35,.44); buzz([200,100,200,100,300]); }
   }
 
-  // ── wake lock (keep screen on) ──
+  // ── wake lock ──
   async function requestWake() {
     try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
@@ -638,48 +937,116 @@
   el('resetBtn').addEventListener('click', reset);
   el('skipBtn').addEventListener('click', () => { if (plan.length) advance(false); });
 
-  // ── settings sheet ──
-  const sheet = el('sheet'), scrim = el('scrim');
-  function openSheet() { syncSettingsUI(); sheet.classList.add('open'); scrim.classList.add('open'); }
-  function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); reset(); }
-  el('gearBtn').addEventListener('click', openSheet);
+  // ── sheet ──
+  const sheet = el('sheet'), scrim = el('scrim'), sheetBody = el('sheetBody');
+  let sheetMode = 'settings';
+
+  function openSheet(mode) {
+    sheetMode = mode;
+    planDirty = false;
+    renderSheet();
+    sheet.classList.add('open'); scrim.classList.add('open');
+  }
+  function closeSheet() {
+    sheet.classList.remove('open'); scrim.classList.remove('open');
+    if (planDirty) reset();     // only blow away progress if the plan actually changed
+    planDirty = false;
+  }
+  el('woBtn').addEventListener('click', () => openSheet('workouts'));
+  el('gearBtn').addEventListener('click', () => openSheet('settings'));
   el('doneBtn').addEventListener('click', closeSheet);
   scrim.addEventListener('click', closeSheet);
 
-  function fmtSetting(k, val) {
-    if (['warmup','cooldown','work','recovery'].includes(k)) return mmss(val);
-    return String(val);
+  function stepRow(label, sub, key, delta, fmt) {
+    return `<div class="row">
+      <div><div class="rlabel">${label}</div><div class="rsub">${sub}</div></div>
+      <div class="stepper">
+        <div class="step-btn" data-k="${key}" data-d="${-delta}">−</div>
+        <div class="step-val">${fmt(S[key])}</div>
+        <div class="step-btn" data-k="${key}" data-d="${delta}">+</div>
+      </div></div>`;
   }
-  function syncSettingsUI() {
-    Object.keys(S).forEach(k => { const n = el('v-'+k); if (n) n.textContent = fmtSetting(k, S[k]); });
-  }
-  document.querySelectorAll('.step-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      const k = b.dataset.k, d = parseInt(b.dataset.d, 10);
-      let v = S[k] + d;
-      const [lo, hi] = BOUNDS[k];
-      v = Math.max(lo, Math.min(hi, v));
-      if (k === 'hrLow' && v >= S.hrHigh) v = S.hrHigh - 1;
-      if (k === 'hrHigh' && v <= S.hrLow) v = S.hrLow + 1;
-      S[k] = v;
-      persist();
-      syncSettingsUI();
-      updateTargetStrip();
-      buildPlan();
-    });
-  });
-  el('resetDefaults').addEventListener('click', () => {
-    S = Object.assign({}, DEFAULTS); persist(); syncSettingsUI(); updateTargetStrip(); buildPlan(); reset();
-  });
+  const asTime = v => mmss(v);
+  const asNum  = v => String(v);
+  const asSign = v => (v > 0 ? '+' : '') + v;
 
-  function updateTargetStrip() {
-    tHr.textContent = `${S.hrLow}–${S.hrHigh}`;
-    tW.textContent = S.watts;
-    tC.textContent = S.cadence;
+  function renderSheet() {
+    if (sheetMode === 'workouts') {
+      sheetBody.innerHTML = `<h2>Workout</h2>
+        <div class="hint">Rides are defined in the WORKOUTS block at the top of this file. Add one there and it appears here.</div>` +
+        WORKOUTS.map(w => {
+          const segs = buildSegments(w, S);
+          const total = mmss(totalDuration(segs));
+          const scored = scoredDuration(segs);
+          const meta = scored !== totalDuration(segs)
+            ? `${total} total · ${mmss(scored)} scored · ${w.blurb}`
+            : `${total} · ${w.blurb}`;
+          return `<div class="wo ${w.id === S.workoutId ? 'sel' : ''}" data-w="${w.id}">
+            <div class="wo-dot"></div>
+            <div><div class="wo-name">${w.name}</div><div class="wo-meta">${meta}</div></div>
+          </div>`;
+        }).join('');
+      sheetBody.querySelectorAll('.wo').forEach(n => n.addEventListener('click', () => {
+        S.workoutId = n.dataset.w; persist(); planDirty = true; buildPlan(); renderSheet();
+      }));
+      return;
+    }
+
+    // settings
+    const isGen = workout.generator === 'intervals';
+    let html = `<h2>${workout.name}</h2>
+      <div class="hint">${isGen
+        ? 'Tune the protocol. Targets seed to a 172 bpm max — Zone 5 lands at 155–163.'
+        : 'This ride has fixed segments. Use the power offset to shift every watt target at once.'}</div>`;
+
+    if (isGen) {
+      html += `<div class="section-cap t">Structure</div>`
+        + stepRow('Intervals', 'number of work blocks', 'intervals', 1, asNum)
+        + stepRow('Warm-up', 'minutes', 'warmup', 60, asTime)
+        + stepRow('Cool-down', 'minutes', 'cooldown', 60, asTime)
+        + `<div class="section-cap">Work / Recovery</div>`
+        + stepRow('Work block', 'minutes : seconds', 'work', 15, asTime)
+        + stepRow('Recovery', 'between blocks', 'recovery', 15, asTime)
+        + `<div class="section-cap t">Targets</div>`
+        + stepRow('HR low', 'Zone 5 floor, bpm', 'hrLow', 1, asNum)
+        + stepRow('HR high', 'Zone 5 ceiling, bpm', 'hrHigh', 1, asNum)
+        + stepRow('Power', 'target watts', 'watts', 5, asNum)
+        + stepRow('Cadence', 'target rpm', 'cadence', 1, asNum);
+    }
+
+    html += `<div class="section-cap t">Power offset</div>`
+      + stepRow('Shift all watts', 'applies to every work target', 'powerOffset', 5, asSign);
+
+    html += `<div class="section-cap t">Segments</div><div class="seglist">`
+      + plan.map(seg => {
+          const tg = targetCells(seg).filter(c => c.key === 'w' || c.key === 'hr')[0];
+          return `<div class="segrow">
+            <div class="segbar" style="--seg:${STAGE[seg.t].color}"></div>
+            <div class="segname">${segLabel(seg)}${seg.scored === false ? ' <span style="color:var(--text-dim)">· unscored</span>' : ''}</div>
+            <div class="segtgt">${tg ? tg.value : ''}</div>
+            <div class="segdur">${mmss(seg.dur)}</div>
+          </div>`;
+        }).join('')
+      + `</div>`;
+
+    sheetBody.innerHTML = html;
+    sheetBody.querySelectorAll('.step-btn').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.k, d = parseInt(b.dataset.d, 10);
+      const [lo, hi] = BOUNDS[k];
+      let v = Math.max(lo, Math.min(hi, S[k] + d));
+      if (k === 'hrLow'  && v >= S.hrHigh) v = S.hrHigh - 1;
+      if (k === 'hrHigh' && v <= S.hrLow)  v = S.hrLow + 1;
+      S[k] = v;
+      persist(); planDirty = true; buildPlan(); renderSheet();
+    }));
   }
+
+  el('resetDefaults').addEventListener('click', () => {
+    S = Object.assign({}, DEFAULTS);
+    persist(); planDirty = true; buildPlan(); renderSheet(); reset();
+  });
 
   // ── init ──
-  updateTargetStrip();
   buildPlan();
   reset();
 })();
